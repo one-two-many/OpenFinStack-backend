@@ -12,6 +12,7 @@ from .parsers import (
     ChaseBankPDFParser,
     ChaseCreditParser,
     CapitalOneSavingsParser,
+    CitiParser,
 )
 
 # Legacy imports for backwards compatibility
@@ -34,6 +35,7 @@ def initialize_parsers():
         ChaseBankPDFParser(),
         ChaseCreditParser(),
         CapitalOneSavingsParser(),
+        CitiParser(),
     ]
 
     for parser in parsers:

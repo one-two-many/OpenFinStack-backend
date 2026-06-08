@@ -7,6 +7,7 @@ from .chase_bank_parser import ChaseBankParser
 from .chase_bank_pdf_parser import ChaseBankPDFParser
 from .chase_credit_parser import ChaseCreditParser
 from .capital_one_savings_parser import CapitalOneSavingsParser
+from .citi_parser import CitiParser
 
 __all__ = [
     "AmexParser",
@@ -15,4 +16,5 @@ __all__ = [
     "ChaseBankPDFParser",
     "ChaseCreditParser",
     "CapitalOneSavingsParser",
+    "CitiParser",
 ]
