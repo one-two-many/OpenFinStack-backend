@@ -29,6 +29,7 @@ class Transaction(Base):
 
     # For transfers
     transfer_to_account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
+    transfer_group_id = Column(String(36), nullable=True, index=True)  # links both legs of a transfer
 
     # Import tracking
     import_session_id = Column(Integer, ForeignKey("import_sessions.id"), nullable=True, index=True)
