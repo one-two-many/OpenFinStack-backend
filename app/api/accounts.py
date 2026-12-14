@@ -12,7 +12,7 @@ from app.models.user import User
 from app.models.account import Account, AccountType
 from app.models.account_balance_snapshot import AccountBalanceSnapshot
 from app.models.household import Household
-from app.models.transaction import Transaction, TransactionType
+from app.models.transaction import Transaction, TransactionSource, TransactionType
 from app.schemas.net_worth import (
     ManualBalanceUpdate,
     ManualBalanceResponse,
@@ -396,6 +396,7 @@ async def update_account_balance(
             transaction_date=txn_dt,
             category_id=interest_category.id,
             notes=payload.note,
+            source=TransactionSource.MANUAL.value,
         )
         db.add(interest_txn)
 
@@ -469,6 +470,7 @@ def _record_adjustment(
         transaction_date=datetime.combine(as_of, time.min, tzinfo=timezone.utc),
         notes=note,
         raw_data={"kind": f"self_managed_{kind}"},
+        source=TransactionSource.MANUAL.value,
     )
     db.add(txn)
 

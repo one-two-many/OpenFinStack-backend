@@ -123,6 +123,7 @@ async def list_transactions(
             "transfer_to_account_id": txn.transfer_to_account_id,
             "transfer_to_account_name": transfer_account_name,
             "splitwise_split": txn.splitwise_split or False,
+            "source": txn.source,
             "user_id": txn.user_id,
         })
 

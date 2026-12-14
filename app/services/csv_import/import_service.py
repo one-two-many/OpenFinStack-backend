@@ -7,7 +7,7 @@ from datetime import datetime
 
 from opentelemetry import trace
 
-from app.models.transaction import Transaction, TransactionType
+from app.models.transaction import Transaction, TransactionSource, TransactionType
 from app.models.category import Category
 from app.models.account import Account
 from app.models.account_balance_snapshot import AccountBalanceSnapshot
@@ -295,7 +295,8 @@ class CSVImportService:
                     description=parsed_tx.description,
                     notes=parsed_tx.notes,
                     transaction_date=parsed_tx.date,
-                    transfer_to_account_id=transfer_to_account_id
+                    transfer_to_account_id=transfer_to_account_id,
+                    source=TransactionSource.CSV.value,
                 )
                 self.db.add(transaction)
                 self.db.flush()  # Flush to get transaction ID for linking
@@ -325,7 +326,8 @@ class CSVImportService:
                             description=parsed_tx.description,
                             notes=f"Auto-created transfer from {account.name}" if parsed_tx.notes is None else f"{parsed_tx.notes} (from {account.name})",
                             transaction_date=parsed_tx.date,
-                            transfer_to_account_id=account_id  # Link back to source account
+                            transfer_to_account_id=account_id,  # Link back to source account
+                            source=TransactionSource.CSV.value,
                         )
                         self.db.add(matching_transaction)
                         self.db.flush()
