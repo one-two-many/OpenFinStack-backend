@@ -11,17 +11,12 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
-    # Password reset / outbound email (optional). With SMTP_HOST unset the reset
-    # link is written to the backend log instead of being emailed.
+    # Password reset / outbound email (optional). Email is sent through the Alfred
+    # service; with ALFRED_URL unset the reset link is written to the backend log.
     FRONTEND_URL: str = "http://localhost:3000"
     PASSWORD_RESET_EXPIRE_MINUTES: int = 30
-    SMTP_HOST: str = ""
-    SMTP_PORT: int = 587
-    SMTP_USERNAME: str = ""
-    SMTP_PASSWORD: str = ""
-    SMTP_FROM: str = ""
-    SMTP_STARTTLS: bool = True
-    SMTP_SSL: bool = False
+    ALFRED_URL: str = ""
+    ALFRED_API_KEY: str = ""
 
     # CORS
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173"

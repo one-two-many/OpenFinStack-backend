@@ -1,5 +1,6 @@
 """Password reset: issue single-use, expiring tokens and apply a new password."""
 import hashlib
+import html
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -79,19 +80,21 @@ def create_reset_token(db: Session, email: str) -> Optional[tuple[User, str]]:
 
 
 def deliver_reset_link(email: str, username: str, token: str) -> None:
-    """Email the link, or log it when SMTP isn't configured (self-hosted fallback)."""
+    """Email the link via Alfred, or log it when email isn't configured (self-hosted fallback)."""
     link = _reset_link(token)
-    if not email_service.smtp_configured():
+    if not email_service.email_configured():
         # Operator-visible only; the response to the requester never contains the link.
-        logger.warning("password_reset_link_not_emailed_smtp_unconfigured", username=username, link=link)
+        logger.warning("password_reset_link_not_emailed_email_unconfigured", username=username, link=link)
         return
     minutes = settings.PASSWORD_RESET_EXPIRE_MINUTES
-    email_service.send_email(
-        email,
-        "Reset your password",
-        f"Hi {username},\n\nUse this link to choose a new password (valid for {minutes} minutes):\n\n"
-        f"{link}\n\nIf you didn't request this, you can ignore this email; your password won't change.\n",
+    safe_link = html.escape(link, quote=True)
+    body = (
+        f"<p>Hi {html.escape(username)},</p>"
+        f"<p>Use this link to choose a new password (valid for {minutes} minutes):</p>"
+        f'<p><a href="{safe_link}">{safe_link}</a></p>'
+        "<p>If you didn't request this, you can ignore this email; your password won't change.</p>"
     )
+    email_service.send_email(email, "Reset your password", body)
 
 
 def reset_password(db: Session, token: str, new_password: str) -> bool:

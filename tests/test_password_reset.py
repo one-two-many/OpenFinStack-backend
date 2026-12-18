@@ -113,12 +113,44 @@ def test_reset_signs_out_existing_sessions_but_not_new_ones(db, user):
     assert asyncio.run(get_current_user(new, db)).id == user.id
 
 
-def test_link_is_logged_when_smtp_unconfigured_and_emailed_when_configured(db, user, monkeypatch):
+def test_link_is_logged_when_alfred_unconfigured_and_emailed_when_configured(db, user, monkeypatch):
     sent = []
-    monkeypatch.setattr(email_service, "send_email", lambda to, subject, body: sent.append((to, body)) or True)
-    monkeypatch.setattr(email_service.settings, "SMTP_HOST", "")
+    monkeypatch.setattr(email_service, "send_email", lambda to, subject, html: sent.append((to, html)) or True)
+    monkeypatch.setattr(email_service.settings, "ALFRED_URL", "")
     password_reset_service.deliver_reset_link("me@example.com", "me", "tok123")
     assert sent == []
-    monkeypatch.setattr(email_service.settings, "SMTP_HOST", "smtp.example.com")
-    password_reset_service.deliver_reset_link("me@example.com", "me", "tok123")
+    monkeypatch.setattr(email_service.settings, "ALFRED_URL", "http://alfred:3002")
+    monkeypatch.setattr(email_service.settings, "ALFRED_API_KEY", "k")
+    password_reset_service.deliver_reset_link("me@example.com", "<b>me</b>", "tok123")
     assert sent and "/reset-password?token=tok123" in sent[0][1]
+    assert "<b>me</b>" not in sent[0][1]  # username is HTML-escaped
+
+
+def test_send_email_posts_to_alfred_with_api_key(monkeypatch):
+    calls = {}
+
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+    def fake_post(url, headers, json, timeout):
+        calls.update(url=url, headers=headers, json=json)
+        return Resp()
+
+    monkeypatch.setattr(email_service.settings, "ALFRED_URL", "http://alfred:3002/")
+    monkeypatch.setattr(email_service.settings, "ALFRED_API_KEY", "secret-key")
+    monkeypatch.setattr(email_service.httpx, "post", fake_post)
+    assert email_service.send_email("a@x.com", "Hi", "<p>x</p>") is True
+    assert calls["url"] == "http://alfred:3002/send-email"
+    assert calls["headers"] == {"x-api-key": "secret-key"}
+    assert calls["json"] == {"to": "a@x.com", "subject": "Hi", "html": "<p>x</p>"}
+
+
+def test_send_email_failure_returns_false_without_raising(monkeypatch):
+    def boom(*a, **k):
+        raise email_service.httpx.ConnectError("down")
+
+    monkeypatch.setattr(email_service.settings, "ALFRED_URL", "http://alfred:3002")
+    monkeypatch.setattr(email_service.settings, "ALFRED_API_KEY", "k")
+    monkeypatch.setattr(email_service.httpx, "post", boom)
+    assert email_service.send_email("a@x.com", "Hi", "<p>x</p>") is False
