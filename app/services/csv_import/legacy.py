@@ -9,7 +9,7 @@ from typing import List
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from app.models.transaction import Transaction, TransactionType
+from app.models.transaction import Transaction, TransactionSource, TransactionType
 from app.models.category import Category
 from app.schemas.csv_import import TransactionImportResult
 
@@ -174,8 +174,9 @@ def parse_amex_csv(
                 transaction_type=tx_type,
                 amount=parsed_tx.amount,
                 description=parsed_tx.description,
-                notes=parsed_tx.notes,
-                transaction_date=parsed_tx.date
+                notes=None,  # bank memo text is import noise; notes are user-written
+                transaction_date=parsed_tx.date,
+                source=TransactionSource.CSV.value,
             )
             db.add(transaction)
 

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.models.account import Account
 from app.models.account_rate_history import AccountRateHistory
 from app.models.account_balance_snapshot import AccountBalanceSnapshot
-from app.models.transaction import Transaction, TransactionType
+from app.models.transaction import Transaction, TransactionSource, TransactionType
 from app.services.csv_import.legacy import find_or_create_category
 
 
@@ -205,6 +205,7 @@ def accrue_account(
             transaction_date=_txn_date(month),
             category_id=interest_category.id,
             raw_data={"kind": _INTEREST_MARKER_KIND, "period": period_str, "rate": str(rate)},
+            source=TransactionSource.SYSTEM.value,
         )
         db.add(txn)
         created.append(txn)

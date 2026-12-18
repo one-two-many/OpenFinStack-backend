@@ -6,7 +6,7 @@ from io import StringIO
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from app.models.transaction import Transaction, TransactionType
+from app.models.transaction import Transaction, TransactionSource, TransactionType
 from app.models.category import Category
 from app.schemas.csv_import import TransactionImportResult
 
@@ -233,9 +233,6 @@ def parse_amex_csv(
                 if not category_existed:
                     categories_created.add(category_name)
 
-            # Create notes from statement_as
-            notes = statement_as if statement_as else None
-
             # Create transaction
             transaction = Transaction(
                 user_id=user_id,
@@ -244,8 +241,9 @@ def parse_amex_csv(
                 transaction_type=transaction_type,
                 amount=amount_abs,
                 description=description,
-                notes=notes,
-                transaction_date=transaction_date
+                notes=None,  # statement text is import noise; notes are user-written
+                transaction_date=transaction_date,
+                source=TransactionSource.CSV.value,
             )
             db.add(transaction)
 

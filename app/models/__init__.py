@@ -10,6 +10,7 @@ from app.models.bank_parser_template import BankParserTemplate
 from app.models.user_settings import UserSettings
 from app.models.savings_goal import SavingsGoal
 from app.models.password_reset_token import PasswordResetToken
+from app.models.simplefin_connection import SimpleFINConnection
 
 __all__ = [
     "Base",
@@ -26,4 +27,5 @@ __all__ = [
     "UserSettings",
     "SavingsGoal",
     "PasswordResetToken",
+    "SimpleFINConnection",
 ]

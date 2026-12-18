@@ -19,7 +19,8 @@ class User(Base):
     password_changed_at = Column(DateTime(timezone=True), nullable=True)
 
     # Relationships
-    accounts = relationship("Account", back_populates="user", cascade="all, delete-orphan")
+    accounts = relationship("Account", back_populates="user", cascade="all, delete-orphan", foreign_keys="[Account.user_id]")
+    simplefin_connection = relationship("SimpleFINConnection", back_populates="user", uselist=False, cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
     categories = relationship("Category", back_populates="user", cascade="all, delete-orphan")
     import_sessions = relationship("ImportSession", back_populates="user", cascade="all, delete-orphan")

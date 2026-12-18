@@ -42,11 +42,20 @@ class Account(Base):
     # Self-managed flag: user enters balance changes manually, system auto-accrues interest.
     is_self_managed = Column(Boolean, nullable=False, default=False)
 
+    # SimpleFIN link: which SimpleFIN account feeds this account, and which user syncs it.
+    # For joint accounts only one household member may be the syncing user.
+    simplefin_account_id = Column(String(255), nullable=True)
+    simplefin_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # Date range already imported from SimpleFIN for this account (inclusive). Lets a sync fetch
+    # only what's missing. Reset whenever the account is linked to a different SimpleFIN account.
+    simplefin_synced_from = Column(Date, nullable=True)
+    simplefin_synced_to = Column(Date, nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Relationships
-    user = relationship("User", back_populates="accounts")
+    user = relationship("User", back_populates="accounts", foreign_keys=[user_id])
     household = relationship("Household", back_populates="accounts")
     transactions = relationship("Transaction", foreign_keys="[Transaction.account_id]", back_populates="account", cascade="all, delete-orphan")
     rate_history = relationship("AccountRateHistory", back_populates="account", cascade="all, delete-orphan")
