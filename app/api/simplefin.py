@@ -109,6 +109,8 @@ def map_account(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except PermissionError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except SimpleFINError as e:
+        raise _bad_gateway(e)
     return {"ok": True}
 
 

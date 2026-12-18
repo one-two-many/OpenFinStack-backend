@@ -126,28 +126,38 @@ class SimpleFINSyncService:
 
     # ---- account mapping --------------------------------------------------------------
 
+    def _balances(self, refresh: bool = False) -> SFResult:
+        """Account list from SimpleFIN. Cached briefly so linking an account right after listing
+        them doesn't spend another request from the daily quota."""
+        key = (self.user.id, "balances")
+        result = None if refresh else _cache_get(key)
+        if result is None:
+            try:
+                result = self._client().fetch_balances()
+            except SimpleFINError as e:
+                self._record_error(str(e))
+                raise
+            _cache_put(key, result)
+        return result
+
     def list_accounts(self) -> Dict:
-        try:
-            result = self._client().fetch_balances()
-        except SimpleFINError as e:
-            self._record_error(str(e))
-            raise
+        result = self._balances(refresh=True)
 
         household_ids = household_service.get_user_household_ids(self.db, self.user.id)
+        mine_by_id = self._mapped_accounts()
         out = []
         for sf in result.accounts:
-            mine = (
-                self.db.query(Account)
-                .filter(Account.simplefin_user_id == self.user.id, Account.simplefin_account_id == sf.id)
-                .first()
-            )
+            mine = mine_by_id.get(sf.id)
             other = None
             if mine is None:
-                claimed = (
-                    self.db.query(Account)
-                    .filter(Account.simplefin_account_id == sf.id, Account.simplefin_user_id != self.user.id)
-                    .all()
-                )
+                claimed = [
+                    a for a in (
+                        self.db.query(Account)
+                        .filter(Account.simplefin_account_id == sf.id, Account.simplefin_user_id != self.user.id)
+                        .all()
+                    )
+                    if self._claim_is_live(a)
+                ]
                 other = next((a for a in claimed if a.household_id in household_ids), None)
                 if claimed and other is None:
                     # Claimed by someone else onto a personal account: hide it entirely so
@@ -191,17 +201,29 @@ class SimpleFINSyncService:
         if account is None or not household_service.can_view_account(self.db, account, self.user.id):
             raise LookupError("Account not found or you don't have permission to access it")
 
-        # A SimpleFIN account can only be claimed by one user at a time.
-        claimed_by_other = (
-            self.db.query(Account.id)
+        # The id must belong to THIS user's SimpleFIN connection. Otherwise anyone could link an
+        # id they merely know and lock the real owner out of it. Raises SimpleFINError if
+        # SimpleFIN is not connected.
+        if not any(sf.id == simplefin_account_id for sf in self._balances().accounts):
+            raise LookupError("That SimpleFIN account was not found on your connection")
+
+        # A SimpleFIN account can only be claimed by one user at a time. Links whose owner has
+        # since lost access to the local account (e.g. left the household) are ignored.
+        claimed_by_other = any(
+            self._claim_is_live(a)
+            for a in self.db.query(Account)
             .filter(Account.simplefin_account_id == simplefin_account_id, Account.simplefin_user_id != self.user.id)
-            .first()
+            .all()
         )
-        if claimed_by_other is not None:
+        if claimed_by_other:
             raise PermissionError("This SimpleFIN account is already linked by another user")
 
         # Joint-account rule: only one household member may sync a given account.
-        if account.simplefin_user_id is not None and account.simplefin_user_id != self.user.id:
+        if (
+            account.simplefin_user_id is not None
+            and account.simplefin_user_id != self.user.id
+            and self._claim_is_live(account)
+        ):
             raise PermissionError("This account is already synced by another household member")
 
         for acc in existing:
@@ -339,7 +361,19 @@ class SimpleFINSyncService:
             .filter(Account.simplefin_user_id == self.user.id, Account.simplefin_account_id.isnot(None))
             .all()
         )
-        return {a.simplefin_account_id: a for a in rows}
+        # Re-check access on every use: someone removed from a household must not keep syncing
+        # into (or reading) its joint account through a link they made earlier.
+        return {
+            a.simplefin_account_id: a
+            for a in rows
+            if household_service.can_view_account(self.db, a, self.user.id)
+        }
+
+    def _claim_is_live(self, account: Account) -> bool:
+        """A link only counts while the user who made it can still access the account."""
+        return account.simplefin_user_id is not None and household_service.can_view_account(
+            self.db, account, account.simplefin_user_id
+        )
 
     def _find_duplicate(self, account_id: int, parsed: ParsedTransaction) -> tuple[bool, bool]:
         """Returns (is_duplicate, possible_duplicate) against transactions already in the account."""
@@ -562,7 +596,7 @@ class SimpleFINSyncService:
             except IntegrityError:
                 skipped += 1  # unique (account_id, simplefin_id): already imported concurrently
             except Exception as e:
-                logger.warning("simplefin_import_row_failed", error=str(e))
+                logger.warning("simplefin_import_row_failed", error_type=type(e).__name__, simplefin_id=sid)
                 errors += 1
 
         # Advance each account's synced range, but only if SimpleFIN reported no errors: an error
@@ -583,7 +617,7 @@ class SimpleFINSyncService:
             self.db.commit()
         except Exception as e:
             self.db.rollback()
-            logger.error("simplefin_commit_failed", error=str(e))
+            logger.error("simplefin_commit_failed", error_type=type(e).__name__)
             raise SimpleFINError("Failed to save synced transactions")
 
         clear_fetch_cache(self.user.id)  # last_synced_at moved; next sync should fetch fresh data

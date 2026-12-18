@@ -440,3 +440,37 @@ def test_unlinking_or_relinking_resets_coverage(db, world):
     db.refresh(world["checking"]); assert world["checking"].simplefin_synced_to == _d(2026, 2, 1)
     svc.map_account("sf-card", world["checking"].id)                 # different bank account: reset
     db.refresh(world["checking"]); assert world["checking"].simplefin_synced_to is None
+
+
+# ---- security hardening ----------------------------------------------------------------
+
+def test_map_rejects_simplefin_id_not_on_callers_connection(db, world):
+    _connect(db, world["me"])
+    svc = SimpleFINSyncService(db, world["me"])
+    with pytest.raises(LookupError):
+        svc.map_account("sf-someone-elses", world["checking"].id)
+    db.refresh(world["checking"])
+    assert world["checking"].simplefin_account_id is None
+
+
+def test_map_requires_a_connection(db, world):
+    svc = SimpleFINSyncService(db, world["wife"])           # wife never connected
+    with pytest.raises(SimpleFINError):
+        svc.map_account("sf-chk", world["joint"].id)
+
+
+def test_removed_household_member_loses_sync_access_and_claim_is_released(db, world):
+    _connect(db, world["me"]); _connect(db, world["wife"])
+    me, wife = SimpleFINSyncService(db, world["me"]), SimpleFINSyncService(db, world["wife"])
+    wife.map_account("sf-chk", world["joint"].id)
+    assert "sf-chk" in wife._mapped_accounts()
+
+    # wife leaves the household
+    db.query(HouseholdMember).filter_by(user_id=world["wife"].id).delete()
+    db.commit()
+
+    assert wife._mapped_accounts() == {}                     # can no longer sync into the joint account
+    assert wife.linked_accounts() == []
+    me.map_account("sf-chk", world["joint"].id)              # her stale claim no longer blocks me
+    db.refresh(world["joint"])
+    assert world["joint"].simplefin_user_id == world["me"].id
