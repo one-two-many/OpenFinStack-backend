@@ -14,13 +14,21 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 
 try:
-    from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
-except ImportError:
     from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
+except ImportError:
+    from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 
-from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
-from opentelemetry._logs import set_logger_provider
+try:
+    # opentelemetry >= 1.46 / contrib 0.67b: the private `_logs` modules were removed
+    # and LoggingHandler moved to the logging instrumentation package.
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+    from opentelemetry.instrumentation.logging.handler import LoggingHandler
+    from opentelemetry.logs import set_logger_provider
+except ImportError:
+    from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+    from opentelemetry._logs import set_logger_provider
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
