@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token
 from app.models.user import User
 from app.api.dependencies import get_current_user as get_current_user_dependency
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
+from app.services import password_reset_service
 
 router = APIRouter()
 
@@ -69,6 +70,39 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
 
     access_token = create_access_token(data={"sub": str(user.id)})
     return {"access_token": access_token, "token_type": "bearer"}
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Request a password reset link. Always returns the same response so it can't
+    be used to find out which emails have accounts."""
+    result = password_reset_service.create_reset_token(db, body.email)
+    if result is not None:
+        user, token = result
+        # Sent in the background so response time doesn't reveal whether the user exists
+        background_tasks.add_task(password_reset_service.deliver_reset_link, user.email, user.username, token)
+    return {"message": "If an account exists for that email, a reset link has been sent."}
+
+
+@router.post("/reset-password")
+async def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Set a new password using a valid reset token. Signs out existing sessions."""
+    if not password_reset_service.reset_password(db, body.token, body.new_password):
+        raise HTTPException(status_code=400, detail="This reset link is invalid or has expired")
+    return {"message": "Password updated. You can now sign in."}
 
 
 @router.get("/me", response_model=UserResponse)

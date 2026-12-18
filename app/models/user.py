@@ -15,6 +15,8 @@ class User(Base):
     is_superuser = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    # Tokens issued before this moment are rejected (set on password change/reset)
+    password_changed_at = Column(DateTime(timezone=True), nullable=True)
 
     # Relationships
     accounts = relationship("Account", back_populates="user", cascade="all, delete-orphan", foreign_keys="[Account.user_id]")
