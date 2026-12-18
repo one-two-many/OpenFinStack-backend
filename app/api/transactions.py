@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import Optional, List
 import base64
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.database import get_db
 from app.api.dependencies import get_current_user
@@ -163,6 +163,7 @@ async def delete_transaction(
 class TransactionUpdate(BaseModel):
     category_id: Optional[int] = None
     transaction_type: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
 
 
 class MergeTransactionsRequest(BaseModel):
@@ -236,6 +237,14 @@ async def merge_transactions(
         primary.transaction_type = TransactionType.EXPENSE
         primary.amount = round(abs(net), 2)
 
+    # Keep every note: primary's first, then the others', without duplicates
+    note_parts = []
+    for txn in [primary] + [t for t in transactions if t.id != primary.id]:
+        note = (txn.notes or "").strip()
+        if note and note not in note_parts:
+            note_parts.append(note)
+    primary.notes = "\n".join(note_parts)[:2000] or None
+
     # Delete the rest (skip the primary, not just transactions[0])
     deleted_ids = []
     for txn in transactions:
@@ -260,6 +269,7 @@ async def merge_transactions(
         "transaction_type": primary.transaction_type.value if hasattr(primary.transaction_type, 'value') else primary.transaction_type,
         "amount": float(primary.amount),
         "description": primary.description,
+        "notes": primary.notes,
         "transaction_date": primary.transaction_date.isoformat(),
         "merged_count": len(transactions),
         "deleted_ids": deleted_ids
@@ -292,6 +302,10 @@ async def update_transaction(
     if "category_id" in body.model_fields_set:
         transaction.category_id = body.category_id
 
+    if "notes" in body.model_fields_set:
+        # Empty / whitespace-only clears the note
+        transaction.notes = (body.notes or "").strip() or None
+
     db.commit()
     db.refresh(transaction)
 
@@ -302,6 +316,7 @@ async def update_transaction(
         "category_name": category.name if category else None,
         "category_color": category.color if category else None,
         "transaction_type": transaction.transaction_type,
+        "notes": transaction.notes,
     }
 
 
