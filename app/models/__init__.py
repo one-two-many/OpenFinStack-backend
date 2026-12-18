@@ -9,6 +9,7 @@ from app.models.category_rule import CategoryRule, PatternType
 from app.models.bank_parser_template import BankParserTemplate
 from app.models.user_settings import UserSettings
 from app.models.savings_goal import SavingsGoal
+from app.models.simplefin_connection import SimpleFINConnection
 
 __all__ = [
     "Base",
@@ -24,4 +25,5 @@ __all__ = [
     "BankParserTemplate",
     "UserSettings",
     "SavingsGoal",
+    "SimpleFINConnection",
 ]

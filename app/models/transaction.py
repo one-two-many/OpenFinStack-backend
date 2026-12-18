@@ -13,6 +13,14 @@ class TransactionType(str, enum.Enum):
     REFUND = "refund"
 
 
+class TransactionSource(str, enum.Enum):
+    """Where a transaction came from."""
+    CSV = "csv"              # file import (CSV / PDF statements)
+    SIMPLEFIN = "simplefin"  # synced from SimpleFIN Bridge
+    MANUAL = "manual"        # entered by hand (e.g. self-managed account deposits/withdrawals)
+    SYSTEM = "system"        # generated automatically (e.g. interest accrual)
+
+
 class Transaction(Base):
     __tablename__ = "transactions"
 
@@ -33,6 +41,13 @@ class Transaction(Base):
     # Import tracking
     import_session_id = Column(Integer, ForeignKey("import_sessions.id"), nullable=True, index=True)
     raw_data = Column(JSON, nullable=True)  # Original CSV row data
+
+    # Origin of the transaction (see TransactionSource). Stored as plain text, not a PG enum.
+    source = Column(String(20), nullable=False, default=TransactionSource.MANUAL.value,
+                    server_default=TransactionSource.MANUAL.value, index=True)
+
+    # SimpleFIN transaction id (unique per account) for idempotent syncs
+    simplefin_id = Column(String(255), nullable=True)
 
     # Splitwise
     splitwise_split = Column(Boolean, nullable=False, default=False)
