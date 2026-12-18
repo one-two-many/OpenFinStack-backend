@@ -233,9 +233,6 @@ def parse_amex_csv(
                 if not category_existed:
                     categories_created.add(category_name)
 
-            # Create notes from statement_as
-            notes = statement_as if statement_as else None
-
             # Create transaction
             transaction = Transaction(
                 user_id=user_id,
@@ -244,7 +241,7 @@ def parse_amex_csv(
                 transaction_type=transaction_type,
                 amount=amount_abs,
                 description=description,
-                notes=notes,
+                notes=None,  # statement text is import noise; notes are user-written
                 transaction_date=transaction_date,
                 source=TransactionSource.CSV.value,
             )

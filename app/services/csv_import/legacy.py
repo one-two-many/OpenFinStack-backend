@@ -174,7 +174,7 @@ def parse_amex_csv(
                 transaction_type=tx_type,
                 amount=parsed_tx.amount,
                 description=parsed_tx.description,
-                notes=parsed_tx.notes,
+                notes=None,  # bank memo text is import noise; notes are user-written
                 transaction_date=parsed_tx.date,
                 source=TransactionSource.CSV.value,
             )

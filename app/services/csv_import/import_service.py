@@ -293,7 +293,8 @@ class CSVImportService:
                     transaction_type=tx_type,
                     amount=parsed_tx.amount,
                     description=parsed_tx.description,
-                    notes=parsed_tx.notes,
+                    # Bank memo text (parsed_tx.notes) is import noise; leave notes for the user
+                    notes=None,
                     transaction_date=parsed_tx.date,
                     transfer_to_account_id=transfer_to_account_id,
                     source=TransactionSource.CSV.value,
